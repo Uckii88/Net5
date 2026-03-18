@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NETSPHERE_V13_INTRUDER</title>
+    <style>
+        body, html { margin: 0; padding: 0; background: #000; overflow: hidden; height: 100vh; font-family: 'Courier New', monospace; color: #0f0; }
+        
+        #fundido-negro {
+            position: fixed; width: 100%; height: 100%; background: #000;
+            opacity: 0; z-index: 9500; pointer-events: none; transition: opacity 0.3s;
+        }
+
+        /* EFECTO INTERFERENCIA ROJA (ESTÁTICA) */
+        #glitch-overlay {
+            position: fixed; width: 100%; height: 100%; top: 0; left: 0;
+            background: rgba(255, 0, 0, 0.15);
+            z-index: 9998; pointer-events: none; display: none;
+            animation: estatica 0.15s infinite;
+        }
+        @keyframes estatica {
+            0% { opacity: 0.2; transform: translate(1px, 1px); mix-blend-mode: screen; }
+            50% { opacity: 0.6; transform: translate(-2px, -1px); background: rgba(255, 0, 0, 0.3); }
+            100% { opacity: 0.1; transform: translate(1px, -2px); }
+        }
+
+        #pantalla-inicio {
+            position: fixed; width: 100%; height: 100%; background: #000;
+            display: flex; justify-content: center; align-items: center; z-index: 10000;
+        }
+
+        .capa {
+            position: absolute; width: 115%; height: 115%; top: -7.5%; left: -7.5%;
+            background-size: cover; background-position: center; background-repeat: no-repeat;
+            display: none; transition: transform 0.1s ease-out, opacity 0.5s;
+        }
+
+        /* LUCES Y EFECTOS */
+        .luz-escritorio {
+            position: absolute; width: 100%; height: 100%;
+            background: rgba(0, 255, 0, 0.03);
+            animation: parpadeo 5s infinite; pointer-events: none;
+        }
+        @keyframes parpadeo { 0%, 20%, 45%, 100% { opacity: 0; } 22%, 25%, 40%, 43% { opacity: 1; } }
+
+        .puerta {
+            position: absolute; width: 50%; height: 100%; background: #0a0a0a;
+            border: 1px solid #1a1a1a; transition: transform 1.2s cubic-bezier(0.8, 0, 0.2, 1);
+        }
+        #p-izq { left: 0; } #p-der { right: 0; }
+
+        .btn-inicio {
+            padding: 20px 40px; background: #000; border: 2px solid #0f0;
+            color: #0f0; font-size: 18px; cursor: pointer; box-shadow: 0 0 15px #0f0;
+        }
+
+        .terminal {
+            position: absolute; top: 20px; left: 20px; font-size: 11px;
+            color: #0f0; z-index: 999; pointer-events: none;
+        }
+    </style>
+</head>
+<body onmousemove="parallax(event)" ontouchmove="parallaxTouch(event)">
+
+    <div id="fundido-negro"></div>
+    <div id="glitch-overlay"></div> <div id="pantalla-inicio">
+        <button class="btn-inicio" onclick="iniciarNetsphere()">[ ESTABLECER VÍNCULO ]</button>
+    </div>
+
+    <div id="img-ascensor" class="capa" style="background-image: url('https://gist.github.com/user-attachments/assets/74770c4e-3b53-496b-bbea-50b92a9f350e');">
+        <div style="position:absolute; width:100%; height:100%; display:flex;">
+            <div class="puerta" id="p-izq"></div>
+            <div class="puerta" id="p-der"></div>
+        </div>
+    </div>
+
+    <div id="img-pasillo" class="capa" style="background-image: url('https://gist.github.com/user-attachments/assets/e159839b-e77d-4d3e-81b6-b16e266b7ea4'); cursor: pointer;" onclick="irAEscritorio()">
+        <div style="position:absolute; bottom:15%; width:100%; text-align:center; opacity:0.3;">> AVANCE REQUERIDO <</div>
+    </div>
+
+    <div id="img-escritorio" class="capa" style="background-image: url('https://gist.github.com/user-attachments/assets/f80a5417-675a-48ac-8971-46aaaea23964');">
+        <div class="luz-escritorio"></div>
+        <div class="terminal">
+            > NET_OS_V.13_STABLE<br>> LOGIN: 1BLUNTFINE4EVER<br>
+            <div id="log-stream"></div>
+            <div id="typing-text" style="margin-top:10px; color:#fff; text-shadow: 0 0 5px #f00;"></div>
+        </div>
+    </div>
+
+    <script>
+        const audio = {
+            // Escotilla pesada de ciencia ficción (cero campanas)
+            puertaPesada: new Audio('https://actions.google.com/sounds/v1/science_fiction/blast_door_open.ogg'),
+            // Eco industrial profundo y oscuro
+            ambienteFabrica: new Audio('https://assets.mixkit.co/active_storage/sfx/2569/2569-preview.mp3'),
+            ventilador: new Audio('https://assets.mixkit.co/active_storage/sfx/2503/2503-preview.mp3'),
+            // Teclado digital suave de terminal
+            tecladoDigital: new Audio('https://actions.google.com/sounds/v1/science_fiction/scifi_computer_terminal_screen_scrolling.ogg'),
+            // Pasos metálicos pesados
+            pasos: new Audio('https://assets.mixkit.co/active_storage/sfx/154/154-preview.mp3')
+        };
+
+        function hablar(t, g=false) {
+            try {
+                const m = new SpeechSynthesisUtterance(t);
+                m.lang = 'es-ES'; m.rate = g ? 0.6 : 1.1; m.pitch = g ? 0.1 : 1.2;
+                window.speechSynthesis.speak(m);
+            } catch(e) { console.warn("Voz bloqueada"); }
+        }
+
+        function parallax(e) {
+            const x = (window.innerWidth/2 - e.clientX) * 0.015;
+            const y = (window.innerHeight/2 - e.clientY) * 0.015;
+            document.querySelectorAll('.capa').forEach(c => c.style.transform = `translate(${x}px, ${y}px)`);
+        }
+
+        function parallaxTouch(e) {
+            const t = e.touches[0];
+            const x = (window.innerWidth/2 - t.clientX) * 0.015;
+            const y = (window.innerHeight/2 - t.clientY) * 0.015;
+            document.querySelectorAll('.capa').forEach(c => c.style.transform = `translate(${x}px, ${y}px)`);
+        }
+
+        function iniciarNetsphere() {
+            document.getElementById('pantalla-inicio').style.display = 'none';
+            const asc = document.getElementById('img-ascensor');
+            asc.style.display = 'block';
+            setTimeout(() => asc.style.opacity = '1', 50);
+            
+            hablar("Accediendo al espacio de 1 blunt fine 4 ever en la Netsphere");
+
+            setTimeout(() => {
+                // PUERTAS PESADAS
+                audio.puertaPesada.play().catch(() => {});
+                document.getElementById('p-izq').style.transform = 'translateX(-100%)';
+                document.getElementById('p-der').style.transform = 'translateX(100%)';
+                
+                setTimeout(() => {
+                    audio.pasos.play().catch(() => {});
+                    const pas = document.getElementById('img-pasillo');
+                    pas.style.display = 'block';
+                    setTimeout(() => pas.style.opacity = '1', 50);
+                    
+                    // AMBIENTE INDUSTRIAL
+                    audio.ambienteFabrica.loop = true; 
+                    audio.ambienteFabrica.volume = 0.5;
+                    audio.ambienteFabrica.play().catch(() => {});
+                }, 1000);
+            }, 800);
+        }
+
+        function irAEscritorio() {
+            const f = document.getElementById('fundido-negro');
+            f.style.opacity = '1';
+            audio.pasos.play().catch(() => {});
+
+            // PUERTAS PESADAS DE NUEVO antes de entrar
+            setTimeout(() => { audio.puertaPesada.play().catch(() => {}); }, 300);
+
+            setTimeout(() => {
+                audio.ambienteFabrica.pause();
+                document.getElementById('img-pasillo').style.display = 'none';
+                
+                const esc = document.getElementById('img-escritorio');
+                esc.style.display = 'block';
+                esc.style.opacity = '1';
+                
+                audio.ventilador.volume = 0.02; audio.ventilador.loop = true; 
+                audio.ventilador.play().catch(() => {});
+                
+                // TECLADO DIGITAL SUAVE
+                audio.tecladoDigital.volume = 0.3; audio.tecladoDigital.loop = true; 
+                audio.tecladoDigital.play().catch(() => {});
+                
+                hablar("El usuario no está disponible, vuelva más tarde", true);
+                
+                // Logs
+                setInterval(() => {
+                    const l = ["NUCLEO_SYNC", "SEC_HIGH", "AUTH_FAIL", "TRACKING_ON"];
+                    document.getElementById('log-stream').innerHTML = `> ${l[Math.floor(Math.random()*l.length)]}_${Math.random().toString(16).slice(2,5).toUpperCase()}<br>` + document.getElementById('log-stream').innerHTML.slice(0,50);
+                }, 400);
+
+                // Texto con Glitch al final
+                let i = 0, txt = "> ADVERTENCIA: INTRUSO DETECTADO... LOCALIZANDO COORDENADAS...";
+                const target = document.getElementById('typing-text');
+                function type() {
+                    if(i < txt.length) { 
+                        target.innerHTML += txt.charAt(i); 
+                        i++; 
+                        setTimeout(type, 40); 
+                    } else {
+                        // DETONAR ESTÁTICA ROJA AL TERMINAR EL TEXTO
+                        setTimeout(() => {
+                            document.getElementById('glitch-overlay').style.display = 'block';
+                            hablar("Sistema comprometido. Expulsión inminente.", true);
+                            audio.tecladoDigital.pause(); // Calla el teclado al dar la alerta
+                        }, 500);
+                    }
+                }
+                type();
+
+                f.style.opacity = '0';
+            }, 800);
+        }
+    </script>
+</body>
+</html>
